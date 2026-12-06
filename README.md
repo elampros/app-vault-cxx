@@ -1,5 +1,10 @@
 # app-vault-cxx
 
+[![ci](https://github.com/elampros/app-vault-cxx/actions/workflows/ci.yml/badge.svg)](https://github.com/elampros/app-vault-cxx/actions/workflows/ci.yml)
+[![version](https://img.shields.io/github/v/tag/elampros/app-vault-cxx?label=version&sort=semver)](https://github.com/elampros/app-vault-cxx/tags)
+[![C++11](https://img.shields.io/badge/C%2B%2B-11-blue)](include/vault/compat.hpp)
+[![Vault](https://img.shields.io/badge/Vault-1.18-black?logo=vault)](docker/compose.yml)
+
 A HashiCorp Vault client for **C++11**. AppRole authentication, KV v2 secrets,
 and an HTTP layer behind an interface so the logic is testable without a socket.
 
@@ -156,6 +161,27 @@ the last release this project has verified at C++11.
 | `VAULT_SKIP_VERIFY` | Disables certificate verification. Dev only |
 | `VAULT_HTTP_BACKEND` | `curl` or `httplib`; overrides the compiled-in default |
 
+## Versioning
+
+The version is declared in [`include/vault/version.hpp`](include/vault/version.hpp)
+rather than generated, so the header still works when the project is vendored in
+without CMake. CMake reads it back and **fails configuration** if it disagrees
+with `project(VERSION ...)`, so a mislabelled tag cannot be built.
+
+```cpp
+#include "vault/version.hpp"
+
+vault::version();        // "0.1.0" -- the headers you compiled against
+vault::linkedVersion();  // what the linked library was built from
+vault::versionMatches(); // false means a stale header or a swapped .so
+
+#if VAULT_VERSION >= VAULT_VERSION_CHECK(0, 2, 0)
+    // conditional compilation against a newer release
+#endif
+```
+
+While the major version is 0 the API may change between minor releases.
+
 ## Not done yet
 
 - Thread safety. A `Client` is movable but not thread-safe; token renewal
@@ -165,3 +191,5 @@ the last release this project has verified at C++11.
 - Response wrapping, `transit`, and the `sys/*` endpoints beyond `sys/health`.
 - `install(TARGETS)` and a `find_package(vault)` config, for consumption as an
   installed library rather than a subdirectory.
+- A `LICENSE` file. There is none yet, which means the default applies: nobody
+  else may legally reuse this. Pick one before sharing it.

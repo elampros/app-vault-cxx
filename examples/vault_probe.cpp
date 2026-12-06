@@ -3,9 +3,14 @@
 #include <iostream>
 
 #include "vault/client.hpp"
+#include "vault/version.hpp"
 
 int main() {
-    std::cout << "backends:\n"
+    std::cout << "app-vault-cxx " << vault::version();
+    if (!vault::versionMatches()) {
+        std::cout << "  (WARNING: linked library is " << vault::linkedVersion() << ")";
+    }
+    std::cout << "\n\nbackends:\n"
               << "  libcurl      : " << (vault::isBackendAvailable(vault::HttpBackend::Curl) ? "yes" : "no")
               << "\n"
               << "  cpp-httplib  : "

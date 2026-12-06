@@ -14,6 +14,7 @@ FetchContent_MakeAvailable(Catch2)
 
 add_executable(vault_tests
     test_main.cpp
+    test_version.cpp
     test_secure_string.cpp
     test_optional.cpp
     test_config.cpp

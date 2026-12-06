@@ -7,6 +7,25 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# The version lives in include/vault/version.hpp so the header works when the
+# project is vendored in without CMake. That means two sources of truth, so
+# fail loudly the moment they disagree rather than shipping a mislabelled tag.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/include/vault/version.hpp" _vault_version_hpp)
+string(REGEX MATCH "VAULT_VERSION_MAJOR ([0-9]+)" _m "${_vault_version_hpp}")
+set(_vault_hpp_major "${CMAKE_MATCH_1}")
+string(REGEX MATCH "VAULT_VERSION_MINOR ([0-9]+)" _m "${_vault_version_hpp}")
+set(_vault_hpp_minor "${CMAKE_MATCH_1}")
+string(REGEX MATCH "VAULT_VERSION_PATCH ([0-9]+)" _m "${_vault_version_hpp}")
+set(_vault_hpp_patch "${CMAKE_MATCH_1}")
+set(_vault_hpp_version "${_vault_hpp_major}.${_vault_hpp_minor}.${_vault_hpp_patch}")
+
+if(NOT _vault_hpp_version STREQUAL PROJECT_VERSION)
+    message(FATAL_ERROR
+        "Version mismatch: project() says ${PROJECT_VERSION} but "
+        "include/vault/version.hpp says ${_vault_hpp_version}. "
+        "Update both, then re-tag.")
+endif()
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
 endif()
@@ -77,6 +96,7 @@ endif()
 # ---- library --------------------------------------------------------------
 
 add_library(vault
+    src/version.cpp
     src/error.cpp
     src/secret.cpp
     src/config.cpp
@@ -120,6 +140,10 @@ endif()
 
 find_package(Threads REQUIRED)
 target_link_libraries(vault PUBLIC Threads::Threads)
+
+set_target_properties(vault PROPERTIES
+    VERSION   ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR})
 
 # ---- subdirectories -------------------------------------------------------
 
