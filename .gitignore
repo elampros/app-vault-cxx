@@ -1,0 +1,36 @@
+# Build
+build/
+build-*/
+cmake-build-*/
+_deps/
+CMakeCache.txt
+CMakeFiles/
+install/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+compile_commands.json
+
+# Local secrets / env -- never commit
+.env
+*.env
+secrets/
+*.pem
+*.key
+role_id
+secret_id
+vault-token
+.vault-token
+
+# OS / editor noise
+*.o
+*.a
+*.so
+*.swp
+*~
+.DS_Store
+
+# bootstrap.sh credential output
+.local/

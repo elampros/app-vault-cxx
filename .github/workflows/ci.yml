@@ -1,0 +1,107 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unit:
+    name: ${{ matrix.compiler }} / curl=${{ matrix.curl }} httplib=${{ matrix.httplib }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both backends are built and tested in isolation, so neither can come
+        # to depend on the other being present.
+        include:
+          - { compiler: g++,     curl: "ON",  httplib: "ON"  }
+          - { compiler: g++,     curl: "ON",  httplib: "OFF" }
+          - { compiler: g++,     curl: "OFF", httplib: "ON"  }
+          - { compiler: clang++, curl: "ON",  httplib: "ON"  }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev nlohmann-json3-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DVAULT_WITH_CURL=${{ matrix.curl }} \
+            -DVAULT_WITH_HTTPLIB=${{ matrix.httplib }} \
+            -DVAULT_WERROR=ON
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    name: asan + ubsan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev nlohmann-json3-dev
+      - name: Configure
+        run: |
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+      - name: Build
+        run: cmake --build build -j
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+
+  integration:
+    name: against a real Vault
+    runs-on: ubuntu-latest
+    services:
+      vault:
+        image: hashicorp/vault:1.18
+        ports:
+          - 8200:8200
+        env:
+          VAULT_DEV_ROOT_TOKEN_ID: root
+          VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+        options: --cap-add=IPC_LOCK
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev nlohmann-json3-dev
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DVAULT_INTEGRATION_TESTS=ON
+          cmake --build build -j
+
+      - name: Bootstrap AppRole
+        env:
+          VAULT_ADDR: http://127.0.0.1:8200
+          VAULT_TOKEN: root
+        run: ./docker/bootstrap.sh
+
+      - name: Integration suite, once per backend
+        env:
+          VAULT_ADDR: http://127.0.0.1:8200
+        run: |
+          export VAULT_ROLE_ID=$(cat .local/role_id)
+          export VAULT_SECRET_ID_FILE=$PWD/.local/secret_id
+          for backend in curl httplib; do
+            echo "::group::$backend"
+            VAULT_HTTP_BACKEND=$backend ./build/examples/vault_probe
+            VAULT_HTTP_BACKEND=$backend ctest --test-dir build -L integration --output-on-failure
+            VAULT_HTTP_BACKEND=$backend ./build/examples/kv_demo app/ci-$GITHUB_RUN_ID-$backend
+            echo "::endgroup::"
+          done
