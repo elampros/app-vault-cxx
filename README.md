@@ -45,6 +45,9 @@ VAULT_HTTP_BACKEND=httplib ctest --test-dir build -L integration
 
 A plain `ctest` never runs them, so it passes on a machine with no Vault.
 
+Every `ctest` call in CI passes `--no-tests=error`. Without it `ctest` exits 0
+when no test matches, so a job that built nothing testable would pass silently.
+
 ## Using it
 
 ```cpp

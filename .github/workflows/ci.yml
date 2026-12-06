@@ -40,7 +40,7 @@ jobs:
         run: cmake --build build -j
 
       - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
 
   sanitizers:
     name: asan + ubsan
@@ -59,7 +59,7 @@ jobs:
       - name: Build
         run: cmake --build build -j
       - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
+        run: ctest --test-dir build --output-on-failure --no-tests=error
 
   integration:
     name: against a real Vault
@@ -101,7 +101,7 @@ jobs:
           for backend in curl httplib; do
             echo "::group::$backend"
             VAULT_HTTP_BACKEND=$backend ./build/examples/vault_probe
-            VAULT_HTTP_BACKEND=$backend ctest --test-dir build -L integration --output-on-failure
+            VAULT_HTTP_BACKEND=$backend ctest --test-dir build -L integration --output-on-failure --no-tests=error
             VAULT_HTTP_BACKEND=$backend ./build/examples/kv_demo app/ci-$GITHUB_RUN_ID-$backend
             echo "::endgroup::"
           done
